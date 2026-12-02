@@ -54,7 +54,44 @@ async function process(input,output,args,mime,status,result,button,label){
  finally{if(ff&&onProgress)ff.off('progress',onProgress);button.disabled=false}
 }
 $('#convert').onclick=()=>process('#convertFile','audio.mp3',['-vn','-codec:a','libmp3lame','-q:a','2'],'audio/mpeg',$('#convertStatus'),$('#convertResult'),$('#convert'),'Convert to MP3','converted-audio.mp3');
-$('#compress').onclick=()=>process('#compressFile','compressed.mp4',['-vf','scale=1280:-2:force_original_aspect_ratio=decrease','-c:v','libx264','-crf','28','-preset','ultrafast','-c:a','aac','-b:a','96k'],'video/mp4',$('#compressStatus'),$('#compressResult'),$('#compress'),'Compress video','compressed-video.mp4');
+$('#compress').onclick=async()=>{
+ const input=$('#compressFile'),status=$('#compressStatus'),result=$('#compressResult'),button=$('#compress'),file=input.files[0];
+ if(!file)return;
+ button.disabled=true;result.replaceChildren();
+ const bar=document.createElement('div');bar.className='process-track active indeterminate';bar.innerHTML='<div class="process-fill"></div>';status.insertAdjacentElement('afterend',bar);
+ const fill=bar.querySelector('.process-fill');let ff=null,onProgress=null;
+ const progress=(p)=>{bar.classList.remove('indeterminate');fill.style.width=Math.max(0,Math.min(100,p*100))+'%'};
+ const size=n=>(n/1048576).toFixed(2)+' MB';
+ try{
+  status.textContent='Loading video engine…';
+  const engineData=await engine(status);ff=engineData.ff;
+  const ext=(file.name.split('.').pop()||'mp4').toLowerCase(),src='compress-source.'+ext;
+  await ff.writeFile(src,await engineData.fetchFile(file));
+  onProgress=({progress:p})=>{if(Number.isFinite(p)){progress(p*.48);status.textContent='Compressing video… '+Math.round(p*48)+'%'}};
+  ff.on('progress',onProgress);
+  status.textContent='Compressing video… 0%';
+  await ff.exec(['-y','-i',src,'-vf',"scale=w='min(1280,iw)':h=-2",' -c:v'.trim(),'libx264','-preset','medium','-crf','30','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart','compress-pass1.mp4']);
+  let data=await ff.readFile('compress-pass1.mp4'),blob=new Blob([data.buffer],{type:'video/mp4'});
+  if(blob.size>=file.size){
+   status.textContent='Trying a stronger compression setting…';
+   progress(.5);
+   try{await ff.deleteFile('compress-pass1.mp4')}catch{}
+   onProgress=({progress:p})=>{if(Number.isFinite(p)){progress(.5+p*.48);status.textContent='Trying stronger compression… '+Math.round(50+p*48)+'%'}};
+   await ff.exec(['-y','-i',src,'-vf',"scale=w='min(1280,iw)':h=-2",'-c:v','libx264','-preset','medium','-crf','34','-pix_fmt','yuv420p','-c:a','aac','-b:a','64k','-movflags','+faststart','compress-pass2.mp4']);
+   data=await ff.readFile('compress-pass2.mp4');blob=new Blob([data.buffer],{type:'video/mp4'});
+  }
+  if(blob.size>=file.size){
+   const a=document.createElement('a');a.className='download';a.href=URL.createObjectURL(file);a.download=file.name;a.textContent='Download original video';
+   result.replaceChildren(a);progress(1);
+   status.textContent='This video is already highly compressed. TUBOO could not make it smaller without risking more quality loss. Original: '+size(file.size)+' · Best attempt: '+size(blob.size)+'.';
+  }else{
+   const url=URL.createObjectURL(blob),a=document.createElement('a');a.className='download';a.href=url;a.download='compressed-video.mp4';a.textContent='Download compressed video';result.replaceChildren(a);
+   const saved=((1-blob.size/file.size)*100).toFixed(1);progress(1);
+   status.textContent='Done! '+size(file.size)+' → '+size(blob.size)+' · Saved '+saved+'%.';
+  }
+ }catch(e){bar.classList.remove('indeterminate');fill.style.width='0';status.textContent='Could not compress this file: '+(e.message||'Try a smaller MP4 file.')}
+ finally{if(ff&&onProgress)ff.off('progress',onProgress);button.disabled=false}
+};
 $('#trim').onclick=()=>{let start=Number($('#trimStart').value),duration=Number($('#trimDuration').value);if(!Number.isFinite(start)||!Number.isFinite(duration)||start<0||duration<=0){$('#trimStatus').textContent='Enter valid start and duration values.';return}process('#trimFile','trimmed.mp4',['-ss',String(start),'-t',String(duration),'-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac'],'video/mp4',$('#trimStatus'),$('#trimResult'),$('#trim'),'Trim video','trimmed-video.mp4')};
 function route(){let about=location.hash==='#about-page';$('#homeView').style.display=about?'none':'block';$('#aboutView').style.display=about?'block':'none';window.scrollTo(0,0)}$('#aboutLink').href='#about-page';window.addEventListener('hashchange',route);route();
 </script></body></html>
