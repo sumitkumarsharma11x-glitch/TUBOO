@@ -28,6 +28,23 @@ const platforms=[['YouTube',['youtube.com','youtu.be','youtube-nocookie.com'],'U
 document.querySelector('#platformList').innerHTML=platforms.map(p=>'<div class="platform"><b>'+p[0]+'</b><small>Link recognition supported</small></div>').join('');
 function detect(raw){let u;try{u=new URL(raw.includes('://')?raw:'https://'+raw)}catch{return null}let host=u.hostname.toLowerCase().replace(/^www\./,'');let p=platforms.find(x=>x[1].some(h=>host===h||host.endsWith('.'+h)));if(p)return {p,u};if(/\.(mp4|webm|mov|m4v|mp3|m4a|wav|ogg)$/i.test(u.pathname))return {direct:true,u};return {unknown:true,u}}
 document.querySelector('#check').onclick=()=>{let r=detect(document.querySelector('#url').value.trim()),el=document.querySelector('#result');if(!r){el.innerHTML='<div class="result">That link does not look valid. Check it and try again.</div>';return}if(r.p)el.innerHTML='<div class="result"><strong>'+r.p[0]+' link detected</strong><br>'+r.p[2]+'<br><a target="_blank" rel="noreferrer" href="'+r.p[3]+'">Open official platform →</a></div>';else if(r.direct)el.innerHTML='<div class="result"><strong>Direct media file link detected</strong><br>Only save it if you own it or have permission and the host allows downloads.<br><a target="_blank" rel="noreferrer" href="'+r.u.href+'">Open source link →</a></div>';else el.innerHTML='<div class="result"><strong>External link recognized</strong><br>We cannot verify download permission. Check the source website’s official options.</div>'};
+// Offer an external service for recognized Facebook and Instagram links.
+document.querySelector('#check').addEventListener('click', () => {
+  const detected = detect(document.querySelector('#url').value.trim());
+  if (!detected || !detected.p || !['Facebook', 'Instagram'].includes(detected.p[0])) return;
+  const box = document.querySelector('#result .result');
+  if (!box) return;
+  const note = document.createElement('p');
+  note.textContent = 'To try downloading, copy your link and paste it on Cobalt. You will leave TUBOO; availability and quality depend on the source.';
+  const link = document.createElement('a');
+  link.href = 'https://cobalt.tools/';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.className = 'download';
+  link.style.color = '#fff';
+  link.textContent = 'Open Cobalt for download ↗';
+  box.append(note, link);
+});
 const $=s=>document.querySelector(s);let ffmpegPromise;
 async function engine(status){if(!ffmpegPromise){status.textContent='Loading video engine (first use may take a minute)…';ffmpegPromise=(async()=>{const [{FFmpeg},{toBlobURL,fetchFile}]=await Promise.all([import('https://esm.sh/@ffmpeg/ffmpeg@0.12.10'),import('https://esm.sh/@ffmpeg/util@0.12.2')]);const ff=new FFmpeg();const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';const [coreURL,wasmURL]=await Promise.all([toBlobURL(base+'/ffmpeg-core.js','text/javascript'),toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')]);const classWorkerURL=new URL('./ffmpeg-worker.js',window.location.href).href;await ff.load({classWorkerURL,coreURL,wasmURL});return {ff,fetchFile}})().catch(e=>{ffmpegPromise=null;throw e})}return ffmpegPromise}
 function pick(input,name,button){$(input).onchange=()=>{let f=$(input).files[0];$(name).textContent=f?f.name:'Choose a file';$(button).disabled=!f}}
@@ -92,4 +109,5 @@ $('#compress').onclick=async()=>{
 };
 $('#trim').onclick=()=>{let start=Number($('#trimStart').value),duration=Number($('#trimDuration').value);if(!Number.isFinite(start)||!Number.isFinite(duration)||start<0||duration<=0){$('#trimStatus').textContent='Enter valid start and duration values.';return}process('#trimFile','trimmed.mp4',['-ss',String(start),'-t',String(duration),'-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac'],'video/mp4',$('#trimStatus'),$('#trimResult'),$('#trim'),'Trim video','trimmed-video.mp4')};
 function route(){let about=location.hash==='#about-page';$('#homeView').style.display=about?'none':'block';$('#aboutView').style.display=about?'block':'none';window.scrollTo(0,0)}$('#aboutLink').href='#about-page';window.addEventListener('hashchange',route);route();
-</script></body></html>
+</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a646bc0369772d70',t:'MTc5NjM0NDU2MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a646bc0369772d70',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
